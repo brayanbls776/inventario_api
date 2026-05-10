@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Comercial Bigote — Inventario</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<link href="https://cdn.jsdelivr.net/npm/vuetify@3.6.0/dist/vuetify.min.css" rel="stylesheet"/>
+<link href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/vue@3.4.21/dist/vue.global.prod.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/vuetify@3.6.0/dist/vuetify.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/axios@1.6.8/dist/axios.min.js"></script>
+<style>
+* { font-family: 'DM Sans', sans-serif; }
+.mono { font-family: 'DM Mono', monospace !important; }
+:root {
+  --c-primary: #1a3a5c;
+  --c-accent:  #e85d2f;
+  --c-bg:      #f5f4f0;
+  --c-card:    #ffffff;
+  --c-border:  #e8e6e0;
+  --c-text:    #1a1a1a;
+  --c-muted:   #7a7570;
+}
+body { background: var(--c-bg) !important; }
+.app-bar-custom { background: var(--c-primary) !important; border-bottom: 3px solid var(--c-accent) !important; }
+.tab-custom .v-tab { font-weight: 600; letter-spacing: 0.03em; font-size: 13px; }
+.tab-custom .v-tab--selected { color: var(--c-accent) !important; }
+.tab-custom .v-tabs-slider { background: var(--c-accent) !important; }
+.card-producto {
+  border: 1.5px solid var(--c-border) !important;
+  transition: all 0.18s ease;
+  cursor: pointer;
+}
+.card-producto:hover { border-color: var(--c-accent) !important; box-shadow: 0 4px 18px rgba(232,93,47,0.13) !important; transform: translateY(-1px); }
+.card-producto.en-venta { border-color: var(--c-accent) !important; background: #fff8f5 !important; }
+.badge-cat {
+  font-size: 10px; font-weight: 600; letter-spacing: 0.06em;
+  padding: 2px 8px; border-radius: 20px;
+  background: #eef2ff; color: #3730a3; text-transform: uppercase;
+}
+.badge-stock-ok  { background: #dcfce7; color: #15803d; }
+.badge-stock-low { background: #fef9c3; color: #a16207; }
+.badge-stock-0   { background: #fee2e2; color: #dc2626; }
+.precio-tag { font-family: 'DM Mono', monospace; font-weight: 500; color: var(--c-primary); font-size: 15px; }
+.total-bar {
+  background: var(--c-primary);
+  color: white;
+  border-radius: 14px;
+  padding: 16px 24px;
+}
+.item-venta {
+  background: white;
+  border: 1.5px solid var(--c-border);
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-bottom: 8px;
+}
+.item-venta:hover { border-color: #fca5a5; }
+.nota-header { background: var(--c-primary); color: white; padding: 18px 24px; border-radius: 10px 10px 0 0; }
+.nota-body { border: 2px solid var(--c-primary); border-top: none; border-radius: 0 0 10px 10px; padding: 20px 24px; }
+.nota-table th { background: #f1f5f9; font-weight: 600; font-size: 12px; padding: 8px 10px; }
+.nota-table td { padding: 8px 10px; font-size: 13px; border-bottom: 1px solid #f1f5f9; }
+.nota-table tr:last-child td { border-bottom: none; }
+.search-box .v-field { border-radius: 10px !important; }
+.fab-venta { position: fixed; bottom: 28px; right: 28px; z-index: 99; }
+.nivel-chip { font-size: 10px !important; height: 20px !important; font-weight: 600 !important; }
+.v-snackbar__content { font-weight: 500; }
+/* PRINT */
+@media print {
+  .no-print { display: none !important; }
+  .nota-print { display: block !important; }
+  body { background: white !important; }
+  .v-app { background: white !important; }
+}
+.nota-print { display: none; }
+@media print {
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+<v-app :theme="'light'">
+
+  <!-- ══ APP BAR ══ -->
+  <v-app-bar class="app-bar-custom" elevation="0" height="58">
+    <v-app-bar-title>
+      <div class="d-flex align-center gap-2">
+        <v-icon color="white" size="22" class="mr-2">mdi-store</v-icon>
+        <span style="color:white;font-weight:700;font-size:17px;letter-spacing:0.01em">Comercial Bigote</span>
+        <span style="color:#f9a88a;font-size:12px;margin-left:8px;font-weight:400">Mercado Unicachi II · Puesto 161</span>
+      </div>
+    </v-app-bar-title>
+    <template #append>
+      <v-chip color="white" variant="outlined" size="small" class="mr-3 no-print">
+        <v-icon start size="14">mdi-circle</v-icon>
+        {{ productos.length }} productos
+      </v-chip>
+    </template>
+  </v-app-bar>
+
+  <!-- ══ TABS ══ -->
+  <v-main style="padding-top:58px">
+    <v-tabs v-model="tab" class="tab-custom no-print" bg-color="white" style="border-bottom:1.5px solid #e8e6e0">
+      <v-tab value="productos">
+        <v-icon start size="18">mdi-package-variant</v-icon>Productos
+      </v-tab>
+      <v-tab value="nuevo">
+        <v-icon start size="18">mdi-plus-circle-outline</v-icon>Agregar Producto
+      </v-tab>
+      <v-tab value="venta">
+        <v-icon start size="18">mdi-cart-outline</v-icon>
+        Nueva Venta
+        <v-badge v-if="carrito.length" :content="carrito.length" color="red-accent-2" inline class="ml-1"/>
+      </v-tab>
+      <v-tab value="entradas">
+        <v-icon start size="18">mdi-truck-delivery-outline</v-icon>Entrada Mercadería
+      </v-tab>
+    </v-tabs>
+
+    <v-window v-model="tab" style="background:var(--c-bg)">
+
+      <!-- ══════════════════════════════════════════
+           TAB 1 — PRODUCTOS
+      ══════════════════════════════════════════ -->
+      <v-window-item value="productos">
+        <v-container fluid class="pa-4 no-print">
+
+          <!-- Barra búsqueda y filtros -->
+          <v-row class="mb-3" align="center">
+            <v-col cols="12" md="5">
+              <v-text-field
+                v-model="busqueda"
+                placeholder="Buscar producto..."
+                prepend-inner-icon="mdi-magnify"
+                variant="outlined"
+                density="compact"
+                hide-details
+                class="search-box"
+                clearable
+                bg-color="white"
+              />
+            </v-col>
+            <v-col cols="12" md="4">
+              <v-select
+                v-model="categoriaFiltro"
+                :items="categorias"
+                placeholder="Todas las categorías"
+                variant="outlined"
+                density="compact"
+                hide-details
+                clearable
+                bg-color="white"
+                prepend-inner-icon="mdi-tag-outline"
+              />
+            </v-col>
+            <v-col cols="12" md="3">
+              <v-select
+                v-model="ordenar"
+                :items="opcionesOrden"
+                variant="outlined"
+                density="compact"
+                hide-details
+                bg-color="white"
+                prepend-inner-icon="mdi-sort"
+              />
+            </v-col>
+          </v-row>
+
+          <!-- Stats rápidas -->
+          <v-row class="mb-4">
+            <v-col v-for="s in stats" :key="s.label" cols="6" md="3">
+              <v-card rounded="lg" :color="s.color" variant="tonal" elevation="0" class="pa-3">
+                <div style="font-size:11px;font-weight:600;opacity:.7;text-transform:uppercase;letter-spacing:.05em">{{s.label}}</div>
+                <div style="font-size:22px;font-weight:700;margin-top:2px">{{s.valor}}</div>
+              </v-card>
+            </v-col>
+          </v-row>
+
+          <!-- Grid productos -->
+          <v-row v-if="productosFiltrados.length">
+            <v-col v-for="p in productosFiltrados" :key="p.id" cols="12" sm="6" md="4" lg="3">
+              <v-card
+                rounded="lg"
+                elevation="0"
+                class="card-producto pa-3"
+                :class="{'en-venta': estaEnCarrito(p.id)}"
+                @click="tab='venta'; abrirModal(p)"
+              >
+                <div class="d-flex justify-space-between align-start mb-2">
+                  <span class="badge-cat">{{ p.categoria || 'General' }}</span>
+                  <span :class="stockClass(p)" style="font-size:11px;font-weight:600;padding:2px 8px;border-radius:20px">
+                    {{ p.stock_actual }} {{ p.unidad_menor }}
+                  </span>
+                </div>
+                <div style="font-size:14px;font-weight:600;line-height:1.3;margin-bottom:8px;color:var(--c-text)">{{ p.nombre }}</div>
+                <div class="d-flex justify-space-between align-center">
+                  <div>
+                    <div style="font-size:10px;color:var(--c-muted)">Unidad compra</div>
+                    <div class="mono" style="font-size:12px;color:var(--c-primary)">{{ p.unidad_compra }} · {{ p.contenido_por_unidad }} {{ p.unidad_menor }}</div>
+                  </div>
+                  <div class="text-right">
+                    <div style="font-size:10px;color:var(--c-muted)">Costo</div>
+                    <div class="mono" style="font-size:13px;font-weight:600;color:var(--c-accent)">S/ {{ fmt(p.costo_ultimo) }}</div>
+                  </div>
+                </div>
+                <v-divider class="my-2"/>
+                <div class="d-flex justify-space-between align-center">
+                  <v-chip v-if="estaEnCarrito(p.id)" color="orange" size="x-small" variant="tonal">
+                    <v-icon start size="10">mdi-cart-check</v-icon>En venta
+                  </v-chip>
+                  <v-chip v-else color="primary" size="x-small" variant="tonal">
+                    <v-icon start size="10">mdi-plus</v-icon>Agregar a venta
+                  </v-chip>
+                  <v-btn icon size="x-small" variant="text" @click.stop="verPrecios(p)">
+                    <v-icon size="16" color="primary">mdi-tag-multiple</v-icon>
+                  </v-btn>
+                </div>
+              </v-card>
+            </v-col>
+          </v-row>
+          <v-row v-else>
+            <v-col class="text-center py-12">
+              <v-icon size="60" color="grey-lighten-2">mdi-package-variant-closed</v-icon>
+              <div class="mt-3" style="color:var(--c-muted)">No se encontraron productos</div>
+            </v-col>
+          </v-row>
+        </v-container>
+      </v-window-item>
+
+      <!-- ══════════════════════════════════════════
+           TAB 2 — NUEVO PRODUCTO
+      ══════════════════════════════════════════ -->
+      <v-window-item value="nuevo">
+        <v-container fluid class="pa-4 no-print" style="max-width:680px">
+          <div class="mb-4">
+            <div style="font-size:20px;font-weight:700;color:var(--c-primary)">Agregar Producto</div>
+            <div style="font-size:13px;color:var(--c-muted)">Complete los datos del nuevo producto y configure sus 3 precios de venta</div>
+          </div>
+
+          <v-card rounded="xl" elevation="0" class="pa-5 mb-4" style="border:1.5px solid var(--c-border)">
+            <div style="font-size:13px;font-weight:700;color:var(--c-primary);margin-bottom:14px;text-transform:uppercase;letter-spacing:.05em">
+              <v-icon size="16" class="mr-1">mdi-package-variant</v-icon>Datos del Producto
+            </div>
+            <v-row>
+              <v-col cols="12">
+                <v-text-field v-model="nuevoP.nombre" label="Nombre del producto *" variant="outlined" density="comfortable" hide-details class="mb-3"/>
+              </v-col>
+              <v-col cols="12" md="6">
+                <v-select v-model="nuevoP.categoria" :items="todasCategorias" label="Categoría" variant="outlined" density="comfortable" hide-details class="mb-3"/>
+              </v-col>
+              <v-col cols="12" md="6">
+                <v-select v-model="nuevoP.unidad_compra" :items="unidadesCompra" label="Unidad de compra *" variant="outlined" density="comfortable" hide-details class="mb-3"/>
+              </v-col>
+              <v-col cols="12" md="6">
+                <v-text-field v-model.number="nuevoP.contenido_por_unidad" label="Contenido por unidad *" type="number" variant="outlined" density="comfortable" hide-details class="mb-3"
+                  hint="Ej: Caja de aceite = 12 botellas"/>
+              </v-col>
+              <v-col cols="12" md="6">
+                <v-select v-model="nuevoP.unidad_menor" :items="unidadesMenor" label="Unidad de venta menor *" variant="outlined" density="comfortable" hide-details class="mb-3"/>
+              </v-col>
+              <v-col cols="12" md="6">
+                <v-text-field v-model.number="nuevoP.stock_minimo" label="Stock mínimo alerta" type="number" variant="outlined" density="comfortable" hide-details class="mb-3"/>
+              </v-col>
+              <v-col cols="12" md="6">
+                <v-text-field v-model="nuevoP.notas" label="Notas" variant="outlined" density="comfortable" hide-details class="mb-3"/>
+              </v-col>
+            </v-row>
+          </v-card>
+
+          <!-- Precios -->
+          <v-card rounded="xl" elevation="0" class="pa-5 mb-4" style="border:1.5px solid var(--c-border)">
+            <div style="font-size:13px;font-weight:700;color:var(--c-primary);margin-bottom:14px;text-transform:uppercase;letter-spacing:.05em">
+              <v-icon size="16" class="mr-1">mdi-tag-multiple</v-icon>Precios de Venta (3 niveles)
+            </div>
+            <v-row v-for="(pr, i) in nuevoP.precios" :key="i" align="center" class="mb-1">
+              <v-col cols="12" md="4">
+                <v-card rounded="lg" :color="pr.color" variant="tonal" class="pa-2 text-center" elevation="0">
+                  <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em">{{ pr.label }}</div>
+                  <div style="font-size:10px;opacity:.7">{{ pr.desc }}</div>
+                </v-card>
+              </v-col>
+              <v-col cols="6" md="4">
+                <v-text-field v-model.number="pr.cantidad_desde" :label="pr.nivel==='mayor'?'Desde (und)':'Desde'" type="number" variant="outlined" density="compact" hide-details/>
+              </v-col>
+              <v-col cols="6" md="4">
+                <v-text-field v-model.number="pr.precio" label="Precio S/" type="number" variant="outlined" density="compact" hide-details
+                  :prefix="'S/'" bg-color="white"/>
+              </v-col>
+            </v-row>
+          </v-card>
+
+          <v-btn block size="large" color="primary" rounded="lg" :loading="guardandoP" @click="guardarProducto">
+            <v-icon start>mdi-content-save</v-icon>Guardar Producto
+          </v-btn>
+        </v-container>
+      </v-window-item>
+
+      <!-- ══════════════════════════════════════════
+           TAB 3 — VENTA
+      ══════════════════════════════════════════ -->
+      <v-window-item value="venta">
+        <div class="no-print" style="display:flex;height:calc(100vh - 106px);overflow:hidden">
+
+          <!-- Panel izquierdo: buscador productos -->
+          <div style="flex:1;display:flex;flex-direction:column;padding:16px;min-width:0;border-right:1.5px solid var(--c-border)">
+              <div style="font-size:16px;font-weight:700;color:var(--c-primary);margin-bottom:10px">
+                <v-icon size="18" class="mr-1">mdi-magnify</v-icon>Buscar y agregar productos
+              </div>
+              <!-- Búsqueda + filtro categoría FIJOS arriba -->
+              <v-row dense class="mb-2" style="flex-shrink:0">
+                <v-col cols="12" sm="7">
+                  <v-text-field
+                    v-model="busquedaVenta"
+                    placeholder="Buscar por nombre..."
+                    prepend-inner-icon="mdi-magnify"
+                    variant="outlined" density="compact" hide-details
+                    bg-color="white" class="search-box" clearable autofocus
+                  />
+                </v-col>
+                <v-col cols="12" sm="5">
+                  <v-select
+                    v-model="categoriaVenta"
+                    :items="categorias"
+                    placeholder="Categoría"
+                    variant="outlined" density="compact" hide-details
+                    bg-color="white" clearable
+                    prepend-inner-icon="mdi-tag-outline"
+                  />
+                </v-col>
+              </v-row>
+              <div style="font-size:11px;color:var(--c-muted);margin-bottom:8px;flex-shrink:0">
+                {{ productosBusquedaVenta.length }} productos · Clic para agregar al carrito
+              </div>
+              <!-- Lista con scroll -->
+              <div style="flex:1;overflow-y:auto;padding-right:4px">
+                <v-row dense>
+                  <v-col v-for="p in productosBusquedaVenta" :key="p.id" cols="12" sm="6" lg="4">
+                    <v-card
+                      rounded="lg" elevation="0" class="card-producto pa-3"
+                      :class="{'en-venta': estaEnCarrito(p.id)}"
+                      @click="abrirModal(p)"
+                    >
+                      <div class="d-flex justify-space-between mb-1">
+                        <span class="badge-cat" style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ p.categoria || 'General' }}</span>
+                        <span :class="stockClass(p)" style="font-size:10px;font-weight:600;padding:1px 7px;border-radius:20px;white-space:nowrap">
+                          {{ p.stock_actual }} {{ p.unidad_menor }}
+                        </span>
+                      </div>
+                      <div style="font-size:13px;font-weight:600;line-height:1.3;margin-bottom:6px">{{ p.nombre }}</div>
+                      <div class="d-flex justify-space-between align-center">
+                        <v-chip v-if="estaEnCarrito(p.id)" color="orange" size="x-small" variant="tonal">
+                          <v-icon start size="10">mdi-check</v-icon>Agregado
+                        </v-chip>
+                        <v-btn v-else size="x-small" color="primary" variant="tonal" rounded="lg" @click.stop="abrirModal(p)">
+                          <v-icon start size="12">mdi-plus</v-icon>Agregar
+                        </v-btn>
+                      </div>
+                    </v-card>
+                  </v-col>
+                </v-row>
+                <div v-if="productosBusquedaVenta.length===0" class="text-center py-8" style="color:var(--c-muted)">
+                  <v-icon size="40" color="grey-lighten-2">mdi-package-variant-closed</v-icon>
+                  <div class="mt-2" style="font-size:13px">Sin resultados para "{{ busquedaVenta }}"</div>
+                </div>
+              </div>
+          </div>
+
+          <!-- Panel derecho: carrito FIJO -->
+          <div style="width:380px;flex-shrink:0;display:flex;flex-direction:column;padding:16px;background:white">
+            <div style="font-size:16px;font-weight:700;color:var(--c-primary);margin-bottom:10px;flex-shrink:0">
+              <v-icon size="18" class="mr-1">mdi-cart</v-icon>Nota de venta
+              <v-chip v-if="carrito.length" color="red-accent-2" size="x-small" class="ml-1">{{ carrito.length }}</v-chip>
+            </div>
+
+            <!-- Cliente (opcional) -->
+            <v-card rounded="lg" elevation="0" class="pa-3 mb-2" style="border:1.5px solid var(--c-border);flex-shrink:0">
+              <div style="font-size:10px;font-weight:700;color:var(--c-muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Cliente (opcional)</div>
+              <v-text-field v-model="venta.cliente" placeholder="Nombre del cliente" variant="outlined" density="compact" hide-details prepend-inner-icon="mdi-account-outline" class="mb-2"/>
+              <v-text-field v-model="venta.telefono" placeholder="Teléfono" variant="outlined" density="compact" hide-details prepend-inner-icon="mdi-phone-outline"/>
+            </v-card>
+
+            <!-- Items carrito con scroll -->
+            <div style="flex:1;overflow-y:auto;padding-right:2px">
+              <div v-if="carrito.length === 0" class="text-center py-8" style="color:var(--c-muted);border:2px dashed var(--c-border);border-radius:12px">
+                <v-icon size="40" color="grey-lighten-2">mdi-cart-off</v-icon>
+                <div class="mt-2" style="font-size:13px">Agrega productos desde la izquierda</div>
+              </div>
+
+              <div v-for="(item, i) in carrito" :key="i" class="item-venta">
+                <div class="d-flex justify-space-between align-start">
+                  <div style="flex:1;padding-right:6px">
+                    <div style="font-size:12px;font-weight:600;line-height:1.3">{{ item.nombre }}</div>
+                    <div class="d-flex align-center gap-1 mt-1 flex-wrap">
+                      <v-chip :color="nivelColor(item.nivel_precio)" size="x-small" class="nivel-chip">{{ item.nivel_precio }}</v-chip>
+                      <span style="font-size:10px;color:var(--c-muted)">S/ {{ fmt(item.precio_aplicado) }} × {{ item.cantidad }}</span>
+                    </div>
+                  </div>
+                  <div class="d-flex align-center gap-1">
+                    <div class="mono" style="font-size:14px;font-weight:700;color:var(--c-accent);white-space:nowrap">S/ {{ fmt(item.cantidad * item.precio_aplicado) }}</div>
+                    <v-btn icon size="x-small" color="error" variant="text" @click="quitarDelCarrito(i)">
+                      <v-icon size="14">mdi-close</v-icon>
+                    </v-btn>
+                  </div>
+                </div>
+                <div class="d-flex align-center mt-2 gap-2">
+                  <v-btn icon size="x-small" variant="outlined" @click="cambiarCantidad(i,-1)"><v-icon size="13">mdi-minus</v-icon></v-btn>
+                  <v-text-field
+                    v-model.number="item.cantidad"
+                    type="number" density="compact" hide-details variant="outlined"
+                    style="max-width:65px" class="mono"
+                    @update:model-value="recalcularNivel(i)"
+                  />
+                  <v-btn icon size="x-small" variant="outlined" @click="cambiarCantidad(i,1)"><v-icon size="13">mdi-plus</v-icon></v-btn>
+                  <span style="font-size:11px;color:var(--c-muted)">{{ item.unidad_menor }}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Total FIJO abajo -->
+            <div style="flex-shrink:0;margin-top:10px">
+              <div v-if="!carrito.length" style="height:10px"/>
+              <div v-if="carrito.length" class="total-bar">
+                <div class="d-flex justify-space-between align-center">
+                  <div>
+                    <div style="font-size:11px;opacity:.7">TOTAL A COBRAR</div>
+                    <div class="mono" style="font-size:26px;font-weight:700">S/ {{ fmt(totalVenta) }}</div>
+                  </div>
+                  <div class="text-right">
+                    <div style="font-size:11px;opacity:.7">{{ carrito.length }} prod.</div>
+                    <div style="font-size:11px;opacity:.7">{{ totalUnidades }} unid.</div>
+                  </div>
+                </div>
+                <v-row class="mt-2" dense>
+                  <v-col cols="5">
+                    <v-btn block color="white" variant="outlined" rounded="lg" size="small" @click="limpiarCarrito">
+                      <v-icon start size="13">mdi-delete-outline</v-icon>Limpiar
+                    </v-btn>
+                  </v-col>
+                  <v-col cols="7">
+                    <v-btn block color="#e85d2f" variant="flat" rounded="lg" size="small" :loading="procesandoVenta" @click="procesarVenta">
+                      <v-icon start size="13">mdi-check-circle</v-icon>Confirmar venta
+                    </v-btn>
+                  </v-col>
+                </v-row>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- NOTA DE VENTA (visible en pantalla después de venta y en print) -->
+        <div v-if="ultimaVenta" class="pa-4 nota-print" id="notaVenta">
+          <div style="max-width:580px;margin:0 auto">
+            <div class="nota-header">
+              <div style="font-size:20px;font-weight:700">Comercial Bigote</div>
+              <div style="font-size:12px;opacity:.8;margin-top:2px">📍 Mercado Unicachi II · Puesto 161 · Zona la Nave</div>
+              <div style="font-size:12px;opacity:.8">📱 WhatsApp: 926 725 471</div>
+              <div class="d-flex justify-space-between mt-3" style="font-size:12px;opacity:.8">
+                <span>Nota N° {{ String(ultimaVenta.id).padStart(6,'0') }}</span>
+                <span>{{ formatFecha(ultimaVenta.fecha) }}</span>
+              </div>
+            </div>
+            <div class="nota-body">
+              <div v-if="ultimaVenta.cliente && ultimaVenta.cliente !== 'Mostrador'" class="mb-3" style="font-size:13px">
+                <strong>Cliente:</strong> {{ ultimaVenta.cliente }}
+                <span v-if="ultimaVenta.telefono_cliente"> · {{ ultimaVenta.telefono_cliente }}</span>
+              </div>
+              <table class="nota-table" style="width:100%;border-collapse:collapse">
+                <thead>
+                  <tr>
+                    <th style="text-align:left">Producto</th>
+                    <th style="text-align:center">Cant.</th>
+                    <th style="text-align:right">P.Unit</th>
+                    <th style="text-align:right">Subtotal</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="d in ultimaVenta.detalles" :key="d.id">
+                    <td>{{ nombreProducto(d.producto_id) }}</td>
+                    <td style="text-align:center">{{ d.cantidad }}</td>
+                    <td style="text-align:right;font-family:'DM Mono',monospace">S/ {{ fmt(d.precio_aplicado) }}</td>
+                    <td style="text-align:right;font-family:'DM Mono',monospace;font-weight:600">S/ {{ fmt(d.subtotal) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+              <div style="border-top:2px solid var(--c-primary);margin-top:12px;padding-top:12px;text-align:right">
+                <span style="font-size:14px;font-weight:600">TOTAL: </span>
+                <span style="font-size:20px;font-weight:700;font-family:'DM Mono',monospace;color:var(--c-primary)">S/ {{ fmt(ultimaVenta.total) }}</span>
+              </div>
+              <div style="text-align:center;margin-top:16px;font-size:11px;color:var(--c-muted)">
+                ¡Gracias por su compra! · Vuelva pronto
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Botones acción nota -->
+        <div v-if="ultimaVenta" class="pa-4 d-flex gap-3 justify-center no-print">
+          <v-btn color="primary" variant="outlined" rounded="lg" @click="imprimirNota">
+            <v-icon start>mdi-printer</v-icon>Imprimir Nota
+          </v-btn>
+          <v-btn color="success" variant="outlined" rounded="lg" @click="nuevaVenta">
+            <v-icon start>mdi-plus-circle</v-icon>Nueva Venta
+          </v-btn>
+        </div>
+      </v-window-item>
+
+      <!-- ══════════════════════════════════════════
+           TAB 4 — ENTRADA MERCADERÍA
+      ══════════════════════════════════════════ -->
+      <v-window-item value="entradas">
+        <v-container fluid class="pa-4 no-print" style="max-width:680px">
+          <div class="mb-4">
+            <div style="font-size:20px;font-weight:700;color:var(--c-primary)">Entrada de Mercadería</div>
+            <div style="font-size:13px;color:var(--c-muted)">Registrar compra al proveedor. El stock se actualiza automáticamente.</div>
+          </div>
+
+          <v-card rounded="xl" elevation="0" class="pa-5" style="border:1.5px solid var(--c-border)">
+            <v-row>
+              <v-col cols="12">
+                <v-autocomplete
+                  v-model="entrada.producto_id"
+                  :items="productos"
+                  item-title="nombre"
+                  item-value="id"
+                  label="Producto *"
+                  variant="outlined"
+                  density="comfortable"
+                  hide-details
+                  class="mb-3"
+                  clearable
+                  @update:model-value="seleccionarProductoEntrada"
+                />
+              </v-col>
+              <v-col v-if="productoEntradaSel" cols="12">
+                <v-card rounded="lg" color="primary" variant="tonal" class="pa-3 mb-3" elevation="0">
+                  <div style="font-size:12px;font-weight:600">Stock actual: {{ productoEntradaSel.stock_actual }} {{ productoEntradaSel.unidad_menor }}</div>
+                  <div style="font-size:11px;opacity:.7">Unidad compra: {{ productoEntradaSel.unidad_compra }} · {{ productoEntradaSel.contenido_por_unidad }} {{ productoEntradaSel.unidad_menor }} por unidad</div>
+                </v-card>
+              </v-col>
+              <v-col cols="12">
+                <v-text-field v-model="entrada.proveedor" label="Proveedor" variant="outlined" density="comfortable" hide-details class="mb-3" prepend-inner-icon="mdi-truck-outline"/>
+              </v-col>
+              <v-col cols="12" md="6">
+                <v-text-field
+                  v-model.number="entrada.cantidad_compra"
+                  :label="productoEntradaSel ? `Cantidad (${productoEntradaSel.unidad_compra})` : 'Cantidad'"
+                  type="number" variant="outlined" density="comfortable" hide-details class="mb-3"
+                  :hint="productoEntradaSel ? `= ${(entrada.cantidad_compra||0) * productoEntradaSel.contenido_por_unidad} ${productoEntradaSel.unidad_menor}` : ''"
+                  persistent-hint
+                />
+              </v-col>
+              <v-col cols="12" md="6">
+                <v-text-field
+                  v-model.number="entrada.costo_unitario"
+                  :label="productoEntradaSel ? `Costo por ${productoEntradaSel.unidad_compra}` : 'Costo unitario'"
+                  type="number" variant="outlined" density="comfortable" hide-details class="mb-3"
+                  prefix="S/" :hint="entrada.cantidad_compra && entrada.costo_unitario ? `Total: S/ ${fmt(entrada.cantidad_compra * entrada.costo_unitario)}` : ''"
+                  persistent-hint
+                />
+              </v-col>
+              <v-col cols="12">
+                <v-text-field v-model="entrada.notas" label="Notas" variant="outlined" density="comfortable" hide-details class="mb-4"/>
+              </v-col>
+              <v-col cols="12">
+                <v-btn block size="large" color="success" rounded="lg" :loading="guardandoEntrada" @click="guardarEntrada">
+                  <v-icon start>mdi-plus-box</v-icon>Registrar Entrada
+                </v-btn>
+              </v-col>
+            </v-row>
+          </v-card>
+
+          <!-- Historial entradas recientes -->
+          <div class="mt-5" v-if="historialEntradas.length">
+            <div style="font-size:14px;font-weight:700;color:var(--c-primary);margin-bottom:10px">Entradas recientes</div>
+            <v-card v-for="e in historialEntradas" :key="e.id" rounded="lg" elevation="0"
+              class="mb-2 pa-3" style="border:1.5px solid var(--c-border)">
+              <div class="d-flex justify-space-between align-center">
+                <div>
+                  <div style="font-size:13px;font-weight:600">{{ nombreProducto(e.producto_id) }}</div>
+                  <div style="font-size:11px;color:var(--c-muted)">{{ e.proveedor || 'Sin proveedor' }} · {{ formatFecha(e.fecha) }}</div>
+                </div>
+                <div class="text-right">
+                  <div class="mono" style="font-size:13px;font-weight:700;color:var(--c-primary)">+{{ e.cantidad_menor }} {{ e.unidad_compra }}</div>
+                  <div style="font-size:11px;color:var(--c-muted)">S/ {{ fmt(e.costo_total) }}</div>
+                </div>
+              </div>
+            </v-card>
+          </div>
+        </v-container>
+      </v-window-item>
+
+    </v-window>
+  </v-main>
+
+  <!-- ══ MODAL AGREGAR A VENTA ══ -->
+  <v-dialog v-model="modalVenta" max-width="420">
+    <v-card v-if="productoModal" rounded="xl" elevation="4">
+      <v-card-title class="pa-4 pb-2">
+        <div style="font-size:16px;font-weight:700;color:var(--c-primary);line-height:1.3">{{ productoModal.nombre }}</div>
+        <div style="font-size:12px;color:var(--c-muted)">Stock: {{ productoModal.stock_actual }} {{ productoModal.unidad_menor }}</div>
+      </v-card-title>
+      <v-card-text class="pa-4 pt-2">
+        <!-- Precios disponibles -->
+        <div v-if="preciosModal.length" class="mb-4">
+          <div style="font-size:11px;font-weight:700;color:var(--c-muted);text-transform:uppercase;margin-bottom:8px">Precios disponibles</div>
+          <v-row dense>
+            <v-col v-for="pr in preciosModal" :key="pr.id" cols="4">
+              <v-card
+                rounded="lg"
+                :color="nivelColor(pr.nivel)"
+                variant="tonal"
+                class="pa-2 text-center"
+                elevation="0"
+                style="cursor:pointer"
+                :style="modalCantidad>=pr.cantidad_desde ? 'opacity:1;border:2px solid currentColor' : 'opacity:.5'"
+              >
+                <div style="font-size:10px;font-weight:700;text-transform:uppercase">{{ pr.nivel }}</div>
+                <div class="mono" style="font-size:14px;font-weight:700">S/{{ fmt(pr.precio) }}</div>
+                <div style="font-size:9px;opacity:.7">desde {{ pr.cantidad_desde }}</div>
+              </v-card>
+            </v-col>
+          </v-row>
+        </div>
+        <div style="font-size:11px;font-weight:700;color:var(--c-muted);text-transform:uppercase;margin-bottom:8px">Cantidad ({{ productoModal.unidad_menor }})</div>
+        <div class="d-flex align-center gap-3 mb-3">
+          <v-btn icon variant="outlined" @click="modalCantidad=Math.max(1,modalCantidad-1)"><v-icon>mdi-minus</v-icon></v-btn>
+          <v-text-field v-model.number="modalCantidad" type="number" variant="outlined" density="compact" hide-details style="max-width:100px" class="mono" min="1"/>
+          <v-btn icon variant="outlined" @click="modalCantidad++"><v-icon>mdi-plus</v-icon></v-btn>
+        </div>
+        <div v-if="precioCalculado" class="total-bar">
+          <div class="d-flex justify-space-between align-center">
+            <div>
+              <div style="font-size:11px;opacity:.7">Nivel: {{ precioCalculado.nivel.toUpperCase() }}</div>
+              <div class="mono" style="font-size:22px;font-weight:700">S/ {{ fmt(modalCantidad * precioCalculado.precio) }}</div>
+            </div>
+            <div style="font-size:12px;opacity:.7">S/ {{ fmt(precioCalculado.precio) }} c/u</div>
+          </div>
+        </div>
+      </v-card-text>
+      <v-card-actions class="pa-4 pt-0 gap-2">
+        <v-btn variant="text" @click="modalVenta=false">Cancelar</v-btn>
+        <v-spacer/>
+        <v-btn color="primary" variant="flat" rounded="lg" @click="confirmarAgregarVenta">
+          <v-icon start>mdi-cart-plus</v-icon>Agregar a venta
+        </v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
+
+  <!-- ══ MODAL PRECIOS ══ -->
+  <v-dialog v-model="modalPrecios" max-width="400">
+    <v-card v-if="preciosProdSel" rounded="xl">
+      <v-card-title class="pa-4 pb-1" style="font-size:15px;font-weight:700;color:var(--c-primary)">
+        Precios — {{ preciosProdSel.nombre }}
+      </v-card-title>
+      <v-card-text class="pa-4">
+        <v-row dense>
+          <v-col v-for="pr in preciosProdSel.precios" :key="pr.id" cols="12">
+            <div class="d-flex justify-space-between align-center pa-3" style="background:var(--c-bg);border-radius:10px;margin-bottom:6px">
+              <div>
+                <v-chip :color="nivelColor(pr.nivel)" size="x-small" class="nivel-chip mr-2">{{ pr.nivel }}</v-chip>
+                <span style="font-size:12px;color:var(--c-muted)">desde {{ pr.cantidad_desde }} {{ pr.cantidad_hasta ? '→ '+pr.cantidad_hasta : '(bulto)' }}</span>
+              </div>
+              <div class="mono" style="font-size:16px;font-weight:700;color:var(--c-accent)">S/ {{ fmt(pr.precio) }}</div>
+            </div>
+          </v-col>
+        </v-row>
+      </v-card-text>
+      <v-card-actions class="pa-4 pt-0">
+        <v-spacer/><v-btn @click="modalPrecios=false">Cerrar</v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
+
+  <!-- ══ SNACKBAR ══ -->
+  <v-snackbar v-model="snack.show" :color="snack.color" rounded="lg" location="bottom right" :timeout="3000">
+    <v-icon start>{{ snack.icon }}</v-icon>{{ snack.text }}
+  </v-snackbar>
+
+</v-app>
+</div>
+
+<script>
+const { createApp } = Vue;
+const { createVuetify } = Vuetify;
+
+const vuetify = createVuetify({
+  theme: {
+    defaultTheme: 'light',
+    themes: {
+      light: {
+        colors: { primary: '#1a3a5c', secondary: '#e85d2f', success: '#16a34a', error: '#dc2626' }
+      }
+    }
+  }
+});
+
+const API = 'http://127.0.0.1:8000';
+
+createApp({
+  data() {
+    return {
+      tab: 'productos',
+      productos: [],
+      busqueda: '',
+      categoriaFiltro: null,
+      ordenar: 'nombre',
+      opcionesOrden: [
+        { title: 'Nombre A-Z', value: 'nombre' },
+        { title: 'Categoría', value: 'categoria' },
+        { title: 'Stock ↑', value: 'stock_asc' },
+        { title: 'Stock ↓', value: 'stock_desc' },
+      ],
+      // Nuevo producto
+      nuevoP: { nombre:'', categoria:'', unidad_compra:'Cja', contenido_por_unidad:12,
+        unidad_menor:'Und', stock_minimo:0, notas:'',
+        precios:[
+          { nivel:'mayor', label:'Mayor', desc:'Caja/bulto completo', color:'primary', cantidad_desde:12, cantidad_hasta:null, precio:0 },
+          { nivel:'medio', label:'Medio', desc:'1 a 6 unidades', color:'warning', cantidad_desde:1, cantidad_hasta:6, precio:0 },
+          { nivel:'unidad', label:'Unidad', desc:'1 unidad suelta', color:'success', cantidad_desde:1, cantidad_hasta:1, precio:0 },
+        ]
+      },
+      guardandoP: false,
+      unidadesCompra: ['Cja','Saco','Pqt','Pl','Und','Kg','Bolsa','Doc','Sixpack','Tiras','Displey'],
+      unidadesMenor: ['Und','Kg','g','Lt','ml'],
+      todasCategorias: ['Aceites y grasas','Fideos y pastas','Arroz y granos','Condimentos y endulzantes',
+        'Conservas','Alimentos secos','Limpieza del hogar','Cuidado personal','Papel e higiene','Varios','General'],
+      // Venta
+      busquedaVenta: '',
+      categoriaVenta: null,
+      carrito: [],
+      venta: { cliente:'', telefono:'' },
+      procesandoVenta: false,
+      ultimaVenta: null,
+      // Modal venta
+      modalVenta: false,
+      productoModal: null,
+      preciosModal: [],
+      modalCantidad: 1,
+      // Modal precios
+      modalPrecios: false,
+      preciosProdSel: null,
+      // Entradas
+      entrada: { producto_id:null, proveedor:'', cantidad_compra:1, costo_unitario:0, notas:'' },
+      guardandoEntrada: false,
+      historialEntradas: [],
+      productoEntradaSel: null,
+      // Snack
+      snack: { show:false, text:'', color:'success', icon:'mdi-check-circle' },
+    };
+  },
+  computed: {
+    categorias() {
+      const cats = [...new Set(this.productos.map(p => p.categoria).filter(Boolean))].sort();
+      return cats;
+    },
+    productosFiltrados() {
+      let list = [...this.productos];
+      if (this.busqueda) {
+        const q = this.busqueda.toLowerCase();
+        list = list.filter(p => p.nombre.toLowerCase().includes(q) || (p.categoria||'').toLowerCase().includes(q));
+      }
+      if (this.categoriaFiltro) list = list.filter(p => p.categoria === this.categoriaFiltro);
+      if (this.ordenar === 'nombre') list.sort((a,b) => a.nombre.localeCompare(b.nombre));
+      else if (this.ordenar === 'categoria') list.sort((a,b) => (a.categoria||'').localeCompare(b.categoria||''));
+      else if (this.ordenar === 'stock_asc') list.sort((a,b) => a.stock_actual - b.stock_actual);
+      else if (this.ordenar === 'stock_desc') list.sort((a,b) => b.stock_actual - a.stock_actual);
+      return list;
+    },
+    productosBusquedaVenta() {
+      let list = [...this.productos];
+      if (this.busquedaVenta) {
+        const q = this.busquedaVenta.toLowerCase();
+        list = list.filter(p => p.nombre.toLowerCase().includes(q) || (p.categoria||'').toLowerCase().includes(q));
+      }
+      if (this.categoriaVenta) {
+        list = list.filter(p => p.categoria === this.categoriaVenta);
+      }
+      list.sort((a,b) => a.nombre.localeCompare(b.nombre));
+      return list;
+    },
+    totalVenta() {
+      return this.carrito.reduce((s, i) => s + (i.cantidad * i.precio_aplicado), 0);
+    },
+    totalUnidades() {
+      return this.carrito.reduce((s, i) => s + i.cantidad, 0);
+    },
+    precioCalculado() {
+      if (!this.preciosModal.length) return null;
+      const sorted = [...this.preciosModal].sort((a,b) => b.cantidad_desde - a.cantidad_desde);
+      for (const pr of sorted) {
+        const cumpleMin = this.modalCantidad >= pr.cantidad_desde;
+        const cumpleMax = !pr.cantidad_hasta || this.modalCantidad <= pr.cantidad_hasta;
+        if (cumpleMin && cumpleMax) return pr;
+      }
+      return this.preciosModal.find(p => p.nivel === 'unidad') || this.preciosModal[0];
+    },
+    stats() {
+      const total = this.productos.length;
+      const sinStock = this.productos.filter(p => p.stock_actual <= 0).length;
+      const stockBajo = this.productos.filter(p => p.stock_actual > 0 && p.stock_actual <= p.stock_minimo).length;
+      const categorias = new Set(this.productos.map(p => p.categoria).filter(Boolean)).size;
+      return [
+        { label:'Total productos', valor: total, color:'primary' },
+        { label:'Categorías', valor: categorias, color:'info' },
+        { label:'Stock bajo', valor: stockBajo, color:'warning' },
+        { label:'Sin stock', valor: sinStock, color:'error' },
+      ];
+    },
+  },
+  methods: {
+    fmt(n) { return n ? Number(n).toFixed(2) : '0.00'; },
+    stockClass(p) {
+      if (p.stock_actual <= 0) return 'badge-stock-0';
+      if (p.stock_actual <= p.stock_minimo) return 'badge-stock-low';
+      return 'badge-stock-ok';
+    },
+    nivelColor(nivel) {
+      return { mayor:'primary', medio:'warning', unidad:'success' }[nivel] || 'grey';
+    },
+    nombreProducto(id) {
+      const p = this.productos.find(x => x.id === id);
+      return p ? p.nombre : `Producto #${id}`;
+    },
+    formatFecha(f) {
+      if (!f) return '';
+      const d = new Date(f);
+      return d.toLocaleDateString('es-PE', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
+    },
+    mostrarSnack(text, color='success', icon='mdi-check-circle') {
+      this.snack = { show:true, text, color, icon };
+    },
+    estaEnCarrito(id) { return this.carrito.some(i => i.producto_id === id); },
+    async cargarProductos() {
+      try {
+        const r = await axios.get(`${API}/productos`);
+        this.productos = r.data;
+      } catch(e) {
+        this.mostrarSnack('Error conectando con la API. ¿Está corriendo uvicorn?', 'error', 'mdi-alert-circle');
+      }
+    },
+    async verPrecios(p) {
+      try {
+        const r = await axios.get(`${API}/productos/${p.id}/precios`);
+        this.preciosProdSel = { ...p, precios: r.data };
+        this.modalPrecios = true;
+      } catch(e) { this.mostrarSnack('Error cargando precios','error','mdi-alert'); }
+    },
+    async abrirModal(p) {
+      this.productoModal = p;
+      this.modalCantidad = 1;
+      try {
+        const r = await axios.get(`${API}/productos/${p.id}/precios`);
+        this.preciosModal = r.data.filter(x => x.activo);
+      } catch(e) { this.preciosModal = []; }
+      this.modalVenta = true;
+    },
+    confirmarAgregarVenta() {
+      if (!this.precioCalculado) return;
+      const existente = this.carrito.findIndex(i => i.producto_id === this.productoModal.id);
+      if (existente >= 0) {
+        this.carrito[existente].cantidad += this.modalCantidad;
+        this.recalcularNivel(existente);
+      } else {
+        this.carrito.push({
+          producto_id: this.productoModal.id,
+          nombre: this.productoModal.nombre,
+          unidad_menor: this.productoModal.unidad_menor,
+          cantidad: this.modalCantidad,
+          nivel_precio: this.precioCalculado.nivel,
+          precio_aplicado: this.precioCalculado.precio,
+          stock_max: this.productoModal.stock_actual,
+        });
+      }
+      this.modalVenta = false;
+      this.tab = 'venta';
+      this.mostrarSnack(`${this.productoModal.nombre} agregado al carrito`, 'success', 'mdi-cart-check');
+    },
+    recalcularNivel(i) {
+      const item = this.carrito[i];
+      const prod = this.productos.find(p => p.id === item.producto_id);
+      if (!prod) return;
+      axios.get(`${API}/precio-consulta`, { params: { producto_id: item.producto_id, cantidad: item.cantidad } })
+        .then(r => {
+          item.nivel_precio = r.data.nivel;
+          item.precio_aplicado = r.data.precio_unitario;
+        }).catch(() => {});
+    },
+    cambiarCantidad(i, delta) {
+      const item = this.carrito[i];
+      item.cantidad = Math.max(1, item.cantidad + delta);
+      this.recalcularNivel(i);
+    },
+    quitarDelCarrito(i) { this.carrito.splice(i, 1); },
+    limpiarCarrito() {
+      this.carrito = [];
+      this.venta = { cliente:'', telefono:'' };
+      this.ultimaVenta = null;
+    },
+    nuevaVenta() {
+      this.limpiarCarrito();
+    },
+    async procesarVenta() {
+      if (!this.carrito.length) return;
+      this.procesandoVenta = true;
+      try {
+        const payload = {
+          cliente: this.venta.cliente || 'Mostrador',
+          notas: this.venta.telefono ? `Tel: ${this.venta.telefono}` : null,
+          detalles: this.carrito.map(i => ({
+            producto_id: i.producto_id,
+            cantidad: i.cantidad,
+            nivel_precio: i.nivel_precio,
+          }))
+        };
+        const r = await axios.post(`${API}/ventas`, payload);
+        this.ultimaVenta = { ...r.data, telefono_cliente: this.venta.telefono };
+        this.carrito = [];
+        this.venta = { cliente:'', telefono:'' };
+        await this.cargarProductos();
+        this.mostrarSnack(`Venta N°${r.data.id} registrada — S/ ${this.fmt(r.data.total)}`, 'success', 'mdi-receipt');
+      } catch(e) {
+        const msg = e.response?.data?.detail || 'Error al procesar la venta';
+        this.mostrarSnack(msg, 'error', 'mdi-alert-circle');
+      } finally {
+        this.procesandoVenta = false;
+      }
+    },
+    imprimirNota() {
+      // Mostrar nota y ocultar resto para print
+      document.getElementById('notaVenta').style.display = 'block';
+      window.print();
+    },
+    // Nuevo producto
+    async guardarProducto() {
+      if (!this.nuevoP.nombre || !this.nuevoP.unidad_compra) {
+        this.mostrarSnack('Complete los campos obligatorios', 'warning', 'mdi-alert');
+        return;
+      }
+      this.guardandoP = true;
+      try {
+        const { precios, ...datos } = this.nuevoP;
+        const r = await axios.post(`${API}/productos`, datos);
+        const pid = r.data.id;
+        for (const pr of precios) {
+          if (pr.precio > 0) {
+            await axios.post(`${API}/productos/${pid}/precios`, {
+              nivel: pr.nivel,
+              cantidad_desde: pr.cantidad_desde,
+              cantidad_hasta: pr.cantidad_hasta || null,
+              precio: pr.precio,
+            });
+          }
+        }
+        await this.cargarProductos();
+        this.mostrarSnack(`Producto "${r.data.nombre}" guardado`, 'success', 'mdi-check-circle');
+        this.nuevoP = { nombre:'', categoria:'', unidad_compra:'Cja', contenido_por_unidad:12,
+          unidad_menor:'Und', stock_minimo:0, notas:'',
+          precios:[
+            { nivel:'mayor', label:'Mayor', desc:'Caja/bulto completo', color:'primary', cantidad_desde:12, cantidad_hasta:null, precio:0 },
+            { nivel:'medio', label:'Medio', desc:'1 a 6 unidades', color:'warning', cantidad_desde:1, cantidad_hasta:6, precio:0 },
+            { nivel:'unidad', label:'Unidad', desc:'1 unidad suelta', color:'success', cantidad_desde:1, cantidad_hasta:1, precio:0 },
+          ]
+        };
+        this.tab = 'productos';
+      } catch(e) {
+        this.mostrarSnack('Error guardando producto', 'error', 'mdi-alert-circle');
+      } finally {
+        this.guardandoP = false;
+      }
+    },
+    // Entradas
+    seleccionarProductoEntrada(id) {
+      this.productoEntradaSel = this.productos.find(p => p.id === id) || null;
+    },
+    async guardarEntrada() {
+      if (!this.entrada.producto_id || !this.entrada.cantidad_compra || !this.entrada.costo_unitario) {
+        this.mostrarSnack('Complete los campos obligatorios','warning','mdi-alert');
+        return;
+      }
+      this.guardandoEntrada = true;
+      try {
+        const r = await axios.post(`${API}/entradas`, this.entrada);
+        await this.cargarProductos();
+        await this.cargarHistorialEntradas();
+        this.mostrarSnack(`Entrada registrada: +${r.data.cantidad_menor} ${r.data.unidad_compra}`, 'success', 'mdi-plus-box');
+        this.entrada = { producto_id:null, proveedor:'', cantidad_compra:1, costo_unitario:0, notas:'' };
+        this.productoEntradaSel = null;
+      } catch(e) {
+        this.mostrarSnack('Error registrando entrada','error','mdi-alert-circle');
+      } finally {
+        this.guardandoEntrada = false;
+      }
+    },
+    async cargarHistorialEntradas() {
+      try {
+        const r = await axios.get(`${API}/entradas`);
+        this.historialEntradas = r.data.slice(0, 10);
+      } catch(e) {}
+    },
+  },
+  mounted() {
+    this.cargarProductos();
+    this.cargarHistorialEntradas();
+  }
+}).use(vuetify).mount('#app');
+</script>
+</body>
+</html>
